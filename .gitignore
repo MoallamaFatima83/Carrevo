@@ -18,6 +18,9 @@ backend/venv/
 *.db
 *.sqlite3
 *.log
+backend/startup_error.txt
+.vercel/
+.pytest_cache/
 
 # Backups
 backup_pre_upgrade/

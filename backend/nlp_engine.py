@@ -7,6 +7,7 @@ Carrevo NLP engine.
 """
 
 import json
+import logging
 import random
 import re
 import os
@@ -32,6 +33,7 @@ NLTK_RESOURCES = {
     "wordnet": "corpora/wordnet",
     "omw-1.4": "corpora/omw-1.4",
 }
+NLTK_AVAILABLE = True
 for pkg, resource_path in NLTK_RESOURCES.items():
     try:
         nltk.data.find(resource_path)
@@ -42,20 +44,26 @@ for pkg, resource_path in NLTK_RESOURCES.items():
                 continue
             except LookupError:
                 pass
-        raise RuntimeError(
-            f"Missing NLTK data '{pkg}'. Install it with: python -m nltk.downloader {pkg}"
-        ) from exc
+        NLTK_AVAILABLE = False
+        logging.getLogger("carrevo.nlp_engine").warning(
+            "Optional NLTK resource '%s' is unavailable; using the built-in text fallback.",
+            pkg,
+        )
 
 lemmatizer = WordNetLemmatizer()
-STOP_WORDS = set(stopwords.words("english"))
+try:
+    STOP_WORDS = set(stopwords.words("english"))
+except LookupError:
+    STOP_WORDS = set()
 
 # spaCy model (install with: python -m spacy download en_core_web_sm)
+nlp = None
 try:
     nlp = spacy.load("en_core_web_sm")
-except OSError as exc:
-    raise RuntimeError(
-        "Missing spaCy model 'en_core_web_sm'. Install it with: python -m spacy download en_core_web_sm"
-    ) from exc
+except OSError:
+    logging.getLogger("carrevo.nlp_engine").warning(
+        "spaCy model 'en_core_web_sm' is unavailable; using deterministic skill matching.",
+    )
 
 SKILL_VOCAB = [
     # Tech / engineering
@@ -95,13 +103,24 @@ SKILL_VOCAB = [
     "critical thinking", "problem solving", "research methodology",
 ]
 
-from spacy.matcher import PhraseMatcher
-_matcher = PhraseMatcher(nlp.vocab, attr="LOWER")
-_matcher.add("SKILL", [nlp.make_doc(s) for s in SKILL_VOCAB])
+_matcher = None
+if nlp is not None:
+    from spacy.matcher import PhraseMatcher
+    _matcher = PhraseMatcher(nlp.vocab, attr="LOWER")
+    _matcher.add("SKILL", [nlp.make_doc(s) for s in SKILL_VOCAB])
 
 
 def extract_skills(text: str):
     """Return the list of known skills mentioned in free text."""
+    if nlp is None or _matcher is None:
+        normalized = " " + re.sub(r"[^a-z0-9+#./-]+", " ", str(text).lower()) + " "
+        found = {
+            skill for skill in SKILL_VOCAB
+            if " " + skill + " " in normalized
+            or normalized.startswith(skill + " ")
+            or normalized.endswith(" " + skill)
+        }
+        return sorted(found)
     doc = nlp(text)
     matches = _matcher(doc)
     found = {doc[start:end].text.lower() for _, start, end in matches}
@@ -111,7 +130,10 @@ def extract_skills(text: str):
 def preprocess(text: str) -> str:
     """Lowercase, strip punctuation, tokenize, remove stopwords, lemmatize."""
     text = re.sub(r"[^a-zA-Z0-9\s]", " ", text.lower())
-    tokens = nltk.word_tokenize(text)
+    try:
+        tokens = nltk.word_tokenize(text)
+    except (LookupError, OSError):
+        tokens = text.split()
     cleaned = [lemmatizer.lemmatize(t) for t in tokens if t not in STOP_WORDS and t.strip()]
     return " ".join(cleaned)
 

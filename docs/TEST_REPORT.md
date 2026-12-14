@@ -9,6 +9,12 @@
 
 ---
 
+## 0. Current Provider Scope
+
+The live Groq verification entries below record tests performed during that historical configuration. The current project configuration uses Gemini `gemini-3.5-flash-lite` with `gemini_google_search`. Groq results in this report should not be interpreted as evidence of the current live provider.
+
+---
+
 ## 1. Automated Verification Summary (`tests/`)
 
 All 29 automated tests across 3 test suites passed (`pytest tests -v`):

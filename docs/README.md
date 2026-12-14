@@ -8,7 +8,7 @@ Carrevo is a complete career and skill guidance conversational website designed 
 
 1. **Dual-Mode Chatbot Architecture**:
    - **Mode A (Zero API Keys Required)**: Works 100% locally out of the box using a local educational Knowledge Engine, intent classifier, skill extractor, and career matching algorithm.
-   - **Mode B (Optional AI Integration)**: Seamlessly integrates with Google Gemini (`gemini-2.5-flash`) when configured in `.env`, automatically falling back to the local engine if the API is unavailable.
+   - **Mode B (Optional AI Integration)**: Uses Google Gemini (`gemini-3.5-flash-lite`) when configured in `.env`, with live web grounding through `gemini_google_search`, and automatically falls back to the local engine if the provider is unavailable.
 2. **Comprehensive Course Knowledge System**:
    - Covers 12 educational categories: Programming Languages (Python, Java, C, C++, JavaScript, TypeScript), Web Development (HTML5, CSS3, React, Node.js), Databases (SQL, PostgreSQL), Computer Science & IT (DSA, Cybersecurity), AI & Emerging Tech (Machine Learning, Generative AI), Data & Analytics, UI/UX Design, Soft Skills, and more.
    - Includes beginner, intermediate, and advanced topics, syntax patterns, working code examples, exercises, and interview questions.
@@ -50,25 +50,51 @@ Carrevo is a complete career and skill guidance conversational website designed 
 
 ---
 
+## ☁️ Deploying to Vercel
+
+The repository includes a Vercel serverless entry point at `api/index.py` and routing rules in `vercel.json`.
+
+- `/api/*` requests are sent to the Flask WSGI application.
+- `/frontend/*` static assets and pages are served from the `frontend/` directory.
+- Configure the database and Gemini variables in the Vercel project environment, not in a committed `.env` file.
+- Use an externally hosted PostgreSQL database for production. Vercel serverless functions do not preserve local PostgreSQL or local disk state.
+- `backend/venv`, test directories, backups, caches, documentation, and `backend/.env` are excluded from deployment by `.vercelignore`.
+- The existing local and Windows startup files remain for local development.
+
+Required Vercel environment variables:
+
+```env
+DB_HOST=
+DB_PORT=5432
+DB_NAME=carrevo
+DB_USER=
+DB_PASSWORD=
+JWT_SECRET=
+AI_PROVIDER=gemini
+AI_ENABLED=true
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.5-flash-lite
+```
+
+---
+
 ## 🔑 How to Use Without an API Key vs. Adding an API Key
 
 ### Mode A: Without an API Key (Default)
 Carrevo starts in **Local Mode** automatically. You do **not** need any API key to use Carrevo. All courses, roadmaps, career recommendations, quizzes, chat history, and voice features function locally.
 
-### Mode B: Enabling Groq AI, Built-in Browser Search & Whisper Voice
-You only need **ONE** Groq API key for text chat, live internet search, and Whisper voice-to-text:
+### Mode B: Enabling Gemini AI and Live Search
+Configure the Gemini provider for text chat and live web grounding:
 1. Open `backend/.env` in any text editor.
-2. Add your single `GROQ_API_KEY`:
+2. Configure Gemini:
    ```env
-   AI_PROVIDER=groq
+   AI_PROVIDER=gemini
    AI_ENABLED=true
-   GROQ_API_KEY=your_groq_api_key_here
-   GROQ_CHAT_MODEL=llama-3.3-70b-versatile
-   GROQ_SEARCH_MODEL=openai/gpt-oss-20b
-   GROQ_WHISPER_MODEL=whisper-large-v3-turbo
+   GEMINI_API_KEY=your_gemini_api_key_here
+   GEMINI_MODEL=gemini-3.5-flash-lite
    ```
 3. Save the file and restart Carrevo via `START_CARREVO.bat`.
-4. The sidebar badge updates automatically (`Groq AI + Web`). If `GROQ_API_KEY` is missing, invalid, or hits a quota limit, Carrevo automatically falls back to Local Mode without crashing and clearly notes when answers are not verified live.
+4. If the Gemini API key is missing or unavailable, Carrevo automatically falls back to Local Mode. Live search is provided through Gemini Google Search grounding when configured.
 
 ---
 
@@ -80,7 +106,7 @@ To run all automated test suites at any time from the project root in PowerShell
 .\backend\venv\Scripts\python.exe -m pytest tests -v
 ```
 
-The test suites in `tests/` verify database connections, authentication & refresh tokens, chat history scoping, topic isolation vs. follow-ups, Groq chat & `browser_search`, Groq Whisper validation, sidebar conversations, skills quiz, and organized static asset serving. See `docs/TEST_REPORT.md` for full test logs.
+The test suites in `tests/` and `backend/tests/` cover database-backed integration, authentication, chat history, API behavior, quiz and feature routes, and Gemini provider configuration. Some test suites contain historical Groq mocks or checks that remain separate from the current Gemini configuration. See `docs/TEST_REPORT.md` for the testing log.
 
 ---
 
@@ -92,24 +118,28 @@ carrevo_website-3/
 ├── START_CARREVO.bat             # One-click launcher (starts Waitress & opens browser)
 ├── STOP_CARREVO.bat              # Safe process stopper
 ├── .gitignore                    # Git ignore rules (protects .env and secrets)
-├── backup_pre_upgrade/           # Original pre-upgrade backup
+├── .vercelignore                 # Excludes local environments, secrets and test artifacts
+├── vercel.json                   # Vercel API and frontend routing
+├── requirements.txt              # Root Python dependencies for Vercel
+├── api/
+│   └── index.py                  # Vercel serverless entry point for Flask
 ├── docs/
 │   ├── README.md                 # Project documentation
 │   └── TEST_REPORT.md            # Comprehensive testing report
 ├── tests/
 │   ├── test_carrevo_complete.py  # Platform & knowledge engine tests
 │   ├── test_auth_postgres.py     # PostgreSQL auth integration tests
-│   └── test_groq_voice_stability.py # Groq AI, browser_search, voice & topic isolation tests
+│   └── test_groq_voice_stability.py # Provider/voice stability and legacy Groq mock tests
 ├── backend/
 │   ├── app.py                    # Flask application, Waitress WSGI & API routes
-│   ├── ai_engine.py              # Unified Groq AI (chat, browser_search, Whisper STT)
-│   ├── web_search.py             # Live web search routing (Groq browser_search)
+│   ├── ai_engine.py              # Gemini and legacy-provider AI integrations
+│   ├── web_search.py             # Live search provider routing
 │   ├── auth.py                   # Password hashing (scrypt) & JWT access/refresh tokens
 │   ├── db.py                     # PostgreSQL connection & query helpers
 │   ├── init_db.py                # Safe database table initialization script
 │   ├── database.sql              # SQL schema & initial career paths
 │   ├── requirements.txt          # Python dependencies
-│   ├── .env                      # Private configuration (DB password, JWT secret, GROQ_API_KEY)
+│   ├── .env                      # Private configuration (never commit)
 │   ├── .env.example              # Environment configuration template
 │   └── knowledge/                # Local Educational & Career Knowledge Base
 └── frontend/

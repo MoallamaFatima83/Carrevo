@@ -1,0 +1,10 @@
+backend/venv/
+backup_pre_upgrade/
+.pytest_cache/
+**/__pycache__/
+**/*.pyc
+backend/.env
+backend/startup_error.txt
+tests/
+backend/tests/
+docs/
