@@ -52,7 +52,7 @@ Carrevo is a complete career and skill guidance conversational website designed 
 
 ## ☁️ Deploying to Vercel
 
-The repository root `app.py` entry point exposes the Flask application to Vercel's Python framework runtime.
+The repository root `app.py` entry point exposes the Flask application to Vercel's Python framework runtime. `vercel.json` explicitly selects the Flask preset.
 
 - Flask handles `/api/*` routes and serves the existing HTML, CSS, and JavaScript from `frontend/`.
 - Configure the database and Gemini variables in the Vercel project environment, not in a committed `.env` file.
