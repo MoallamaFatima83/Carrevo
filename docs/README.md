@@ -52,10 +52,9 @@ Carrevo is a complete career and skill guidance conversational website designed 
 
 ## ☁️ Deploying to Vercel
 
-The repository includes a Vercel serverless entry point at `api/index.py` and routing rules in `vercel.json`.
+The repository root `app.py` entry point exposes the Flask application to Vercel's Python framework runtime.
 
-- `/api/*` requests are sent to the Flask WSGI application.
-- `/frontend/*` static assets and pages are served from the `frontend/` directory.
+- Flask handles `/api/*` routes and serves the existing HTML, CSS, and JavaScript from `frontend/`.
 - Configure the database and Gemini variables in the Vercel project environment, not in a committed `.env` file.
 - Use an externally hosted PostgreSQL database for production. Vercel serverless functions do not preserve local PostgreSQL or local disk state.
 - `backend/venv`, test directories, backups, caches, documentation, and `backend/.env` are excluded from deployment by `.vercelignore`.
